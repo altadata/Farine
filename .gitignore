@@ -21,3 +21,5 @@ _gradle_bak_*/
 gradle_*.txt
 gradle_error.log
 dist/
+**/~$*.docx
+**/~$*.doc
