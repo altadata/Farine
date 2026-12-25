@@ -13,3 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
+*.bak
+*.bak_*
+_bak_*/
+_gradle_bak_*/
+~$*.docx
+gradle_*.txt
+gradle_error.log
+dist/
