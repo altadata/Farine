@@ -1,6 +1,5 @@
 package com.app.farine.ui
 
-import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -33,9 +32,19 @@ fun ScanRecipeScreen(
 
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
-        context.contentResolver.openInputStream(uri)?.use { stream ->
-            bitmap = BitmapFactory.decodeStream(stream)
-            error = null
+        scope.launch {
+            val decoded = ImageDecoderHelper.decodeUriSampled(
+                context = context,
+                uri = uri,
+                reqWidth = 1280,
+                reqHeight = 1280
+            )
+            if (decoded != null) {
+                bitmap = decoded
+                error = null
+            } else {
+                error = "No se pudo cargar la imagen seleccionada"
+            }
         }
     }
 
