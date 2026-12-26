@@ -134,4 +134,75 @@ class PanPitaPersistenceFlowTest {
         assertEquals(0, orphanIngredients)
         assertNotNull(savedId)
     }
+
+    @Test
+    fun panPita_whitespaceAndCaseVariant_doesNotDuplicateRecipeOrHeader() = runBlocking {
+        val initialDraft = NewRecipeDraftState(
+            loadedRecipeId = null,
+            recipeName = "Pan pita",
+            status = "Borrador",
+            notes = "Base",
+            ingredients = listOf(
+                IngredientItemDraft(
+                    name = "Harina Panadera",
+                    amount = "280",
+                    unit = "g",
+                    isFlour = true,
+                    isDry = true
+                )
+            ),
+            steps = emptyList()
+        )
+
+        val firstResult = RecipePersistenceBridge.persist(
+            db = db,
+            draft = initialDraft,
+            existingSummaries = emptyList()
+        )
+        assertTrue("Debe guardar la receta inicial", firstResult.isSuccess)
+
+        val readableDb = db.openHelper.readableDatabase
+        val savedId = readableDb
+            .query(
+                "SELECT id FROM recipes WHERE LOWER(TRIM(title)) = LOWER(TRIM(?))",
+                arrayOf("Pan pita")
+            )
+            .use { c ->
+                assertTrue("Debe existir 'Pan pita'", c.moveToFirst())
+                c.getLong(0)
+            }
+
+        val variantDraft = initialDraft.copy(
+            loadedRecipeId = savedId,
+            recipeName = "  PAN PITA ",
+            notes = "Variante con espacios y mayúsculas"
+        )
+
+        val secondResult = RecipePersistenceBridge.persist(
+            db = db,
+            draft = variantDraft,
+            existingSummaries = emptyList()
+        )
+        assertTrue("Debe persistir la variante sin fallar", secondResult.isSuccess)
+
+        val totalRecipes = readableDb
+            .query("SELECT COUNT(*) FROM recipes")
+            .use { c -> assertTrue(c.moveToFirst()); c.getInt(0) }
+        assertEquals("No debe crearse una segunda receta para '  PAN PITA '", 1, totalRecipes)
+
+        val distinctNormalizedHeaders = readableDb
+            .query("SELECT COUNT(DISTINCT LOWER(TRIM(title))) FROM recipes")
+            .use { c -> assertTrue(c.moveToFirst()); c.getInt(0) }
+        assertEquals("No debe duplicarse el encabezado normalizado", 1, distinctNormalizedHeaders)
+
+        val orphanIngredients = readableDb
+            .query(
+                """
+                SELECT COUNT(*) FROM recipe_ingredients ri
+                WHERE NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = ri.recipeId)
+                """.trimIndent()
+            )
+            .use { c -> assertTrue(c.moveToFirst()); c.getInt(0) }
+        assertEquals(0, orphanIngredients)
+    }
 }
