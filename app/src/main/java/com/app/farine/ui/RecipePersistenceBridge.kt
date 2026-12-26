@@ -1,5 +1,6 @@
-package com.app.farine.ui
+﻿package com.app.farine.ui
 
+import android.database.sqlite.SQLiteConstraintException
 import com.app.farine.data.local.AppDatabase
 import com.app.farine.data.local.entity.RecipeEntity
 import com.app.farine.data.local.entity.RecipeIngredientEntity
@@ -34,44 +35,50 @@ object RecipePersistenceBridge {
         }
         val sourceType = if (nextStatus == "Procesada") "PROCESSED_RECIPE" else "NEW_RECIPE"
 
-        val recipeId = if (resolvedId == null) {
-            dao.insertRecipe(
-                RecipeEntity(
-                    id = 0L,
-                    title = cleanTitle,
-                    procedureSteps = draft.steps.joinToString("\n") { it.description },
-                    aiNotes = draft.notes,
-                    sourceType = sourceType
+        try {
+            val recipeId = if (resolvedId == null) {
+                dao.insertRecipe(
+                    RecipeEntity(
+                        id = 0L,
+                        title = cleanTitle,
+                        procedureSteps = draft.steps.joinToString("\n") { it.description },
+                        aiNotes = draft.notes,
+                        sourceType = sourceType
+                    )
                 )
-            )
-        } else {
-            dao.updateRecipe(
-                RecipeEntity(
-                    id = resolvedId,
-                    title = cleanTitle,
-                    procedureSteps = draft.steps.joinToString("\n") { it.description },
-                    aiNotes = draft.notes,
-                    sourceType = sourceType
+            } else {
+                dao.updateRecipe(
+                    RecipeEntity(
+                        id = resolvedId,
+                        title = cleanTitle,
+                        procedureSteps = draft.steps.joinToString("\n") { it.description },
+                        aiNotes = draft.notes,
+                        sourceType = sourceType
+                    )
                 )
-            )
-            resolvedId
-        }
-
-        dao.deleteIngredientsForRecipe(recipeId)
-        val rows = draft.ingredients
-            .filter { it.name.isNotBlank() }
-            .mapIndexed { idx, ing ->
-                RecipeIngredientEntity(
-                    recipeId = recipeId,
-                    name = ing.name.trim(),
-                    weightGrams = ing.amount.toDoubleOrNull() ?: 0.0,
-                    isFlour = ing.isFlour,
-                    sortOrder = idx
-                )
+                resolvedId
             }
-        if (rows.isNotEmpty()) {
-            dao.insertIngredients(rows)
+
+            dao.deleteIngredientsForRecipe(recipeId)
+            val rows = draft.ingredients
+                .filter { it.name.isNotBlank() }
+                .mapIndexed { idx, ing ->
+                    RecipeIngredientEntity(
+                        recipeId = recipeId,
+                        name = ing.name.trim(),
+                        weightGrams = ing.amount.toDoubleOrNull() ?: 0.0,
+                        isFlour = ing.isFlour,
+                        sortOrder = idx
+                    )
+                }
+            if (rows.isNotEmpty()) {
+                dao.insertIngredients(rows)
+            }
+            Result.success(recipeId)
+        } catch (e: SQLiteConstraintException) {
+            Result.failure(
+                IllegalStateException("Violacion de restriccion al guardar \"$cleanTitle\".", e)
+            )
         }
-        Result.success(recipeId)
     }
 }
