@@ -1,0 +1,137 @@
+package com.app.farine.data.local
+import com.app.farine.ui.RecipePersistenceBridge
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.app.farine.ui.IngredientItemDraft
+import com.app.farine.ui.NewRecipeDraftState
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PanPitaPersistenceFlowTest {
+
+    private lateinit var db: AppDatabase
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun panPita_createReloadAndAddWater_doesNotDuplicateRecipeOrHeader() = runBlocking {
+        val initialDraft = NewRecipeDraftState(
+            loadedRecipeId = null,
+            recipeName = "Pan pita",
+            status = "Borrador",
+            notes = "Prueba de flujo inicial",
+            ingredients = listOf(
+                IngredientItemDraft(
+                    name = "Harina Panadera",
+                    amount = "280",
+                    unit = "g",
+                    isFlour = true,
+                    isDry = true
+                )
+            ),
+            steps = emptyList()
+        )
+
+        val createResult = RecipePersistenceBridge.persist(
+            db = db,
+            draft = initialDraft,
+            existingSummaries = emptyList()
+        )
+        assertTrue("Debe guardar la receta inicial", createResult.isSuccess)
+
+        val readableDb = db.openHelper.readableDatabase
+        val savedId = readableDb
+            .query(
+                "SELECT id FROM recipes WHERE LOWER(TRIM(title)) = LOWER(TRIM(?))",
+                arrayOf("Pan pita")
+            )
+            .use { c ->
+                assertTrue("Debe existir la receta 'Pan pita'", c.moveToFirst())
+                c.getLong(0)
+            }
+
+        val countAfterCreate = readableDb
+            .query(
+                "SELECT COUNT(*) FROM recipes WHERE LOWER(TRIM(title)) = LOWER(TRIM(?))",
+                arrayOf("Pan pita")
+            )
+            .use { c -> assertTrue(c.moveToFirst()); c.getInt(0) }
+        assertEquals("No debe existir encabezado/receta duplicada", 1, countAfterCreate)
+
+        val updatedDraft = NewRecipeDraftState(
+            loadedRecipeId = savedId,
+            recipeName = "Pan pita",
+            status = "Borrador",
+            notes = "Prueba con agua agregada",
+            ingredients = listOf(
+                IngredientItemDraft(
+                    name = "Harina Panadera",
+                    amount = "280",
+                    unit = "g",
+                    isFlour = true,
+                    isDry = true
+                ),
+                IngredientItemDraft(
+                    name = "Agua",
+                    amount = "140",
+                    unit = "g",
+                    isFlour = false,
+                    isDry = false
+                )
+            ),
+            steps = emptyList()
+        )
+
+        val updateResult = RecipePersistenceBridge.persist(
+            db = db,
+            draft = updatedDraft,
+            existingSummaries = emptyList()
+        )
+        assertTrue("Debe actualizar la receta con Agua 140 g", updateResult.isSuccess)
+
+        val countAfterUpdate = readableDb
+            .query(
+                "SELECT COUNT(*) FROM recipes WHERE LOWER(TRIM(title)) = LOWER(TRIM(?))",
+                arrayOf("Pan pita")
+            )
+            .use { c -> assertTrue(c.moveToFirst()); c.getInt(0) }
+        assertEquals("Encabezado/receta duplicado tras agregar Agua", 1, countAfterUpdate)
+
+        val ingredientsCount = readableDb
+            .query("SELECT COUNT(*) FROM recipe_ingredients WHERE recipeId = ?", arrayOf(savedId))
+            .use { c -> assertTrue(c.moveToFirst()); c.getInt(0) }
+        assertEquals(2, ingredientsCount)
+
+        val orphanIngredients = readableDb
+            .query(
+                """
+                SELECT COUNT(*) FROM recipe_ingredients ri
+                WHERE NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = ri.recipeId)
+                """.trimIndent()
+            )
+            .use { c -> assertTrue(c.moveToFirst()); c.getInt(0) }
+        assertEquals(0, orphanIngredients)
+        assertNotNull(savedId)
+    }
+}
