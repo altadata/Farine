@@ -23,3 +23,5 @@ gradle_error.log
 dist/
 **/~$*.docx
 **/~$*.doc
+
+logs/
