@@ -175,7 +175,7 @@ class PanPitaPersistenceFlowTest {
         val variantDraft = initialDraft.copy(
             loadedRecipeId = savedId,
             recipeName = "  PAN PITA ",
-            notes = "Variante con espacios y mayúsculas"
+            notes = "Variante con espacios y mayÃºsculas"
         )
 
         val secondResult = RecipePersistenceBridge.persist(
@@ -194,6 +194,94 @@ class PanPitaPersistenceFlowTest {
             .query("SELECT COUNT(DISTINCT LOWER(TRIM(title))) FROM recipes")
             .use { c -> assertTrue(c.moveToFirst()); c.getInt(0) }
         assertEquals("No debe duplicarse el encabezado normalizado", 1, distinctNormalizedHeaders)
+
+        val orphanIngredients = readableDb
+            .query(
+                """
+                SELECT COUNT(*) FROM recipe_ingredients ri
+                WHERE NOT EXISTS (SELECT 1 FROM recipes r WHERE r.id = ri.recipeId)
+                """.trimIndent()
+            )
+            .use { c -> assertTrue(c.moveToFirst()); c.getInt(0) }
+        assertEquals(0, orphanIngredients)
+    }
+
+    @Test
+    fun panPita_nullLoadedIdWithWhitespaceVariant_blocksOrUpdatesWithoutDuplicate() = runBlocking {
+        val initialDraft = NewRecipeDraftState(
+            loadedRecipeId = null,
+            recipeName = "Pan pita",
+            status = "Borrador",
+            notes = "Original",
+            ingredients = listOf(
+                IngredientItemDraft(
+                    name = "Harina Panadera",
+                    amount = "280",
+                    unit = "g",
+                    isFlour = true,
+                    isDry = true
+                )
+            ),
+            steps = emptyList()
+        )
+
+        val firstResult = RecipePersistenceBridge.persist(
+            db = db,
+            draft = initialDraft,
+            existingSummaries = emptyList()
+        )
+        assertTrue("Debe guardar la receta inicial", firstResult.isSuccess)
+
+        val readableDb = db.openHelper.readableDatabase
+        val (originalId, originalNotes) = readableDb
+            .query(
+                "SELECT id, notes FROM recipes WHERE LOWER(TRIM(title)) = LOWER(TRIM(?))",
+                arrayOf("Pan pita")
+            )
+            .use { c ->
+                assertTrue("Debe existir 'Pan pita'", c.moveToFirst())
+                c.getLong(0) to (c.getString(1) ?: "")
+            }
+
+        val duplicateAttemptDraft = initialDraft.copy(
+            loadedRecipeId = null,
+            recipeName = "  PAN PITA ",
+            notes = "Intento con loadedRecipeId null"
+        )
+
+        val secondResult = RecipePersistenceBridge.persist(
+            db = db,
+            draft = duplicateAttemptDraft,
+            existingSummaries = emptyList()
+        )
+
+        val totalRecipes = readableDb
+            .query("SELECT COUNT(*) FROM recipes")
+            .use { c -> assertTrue(c.moveToFirst()); c.getInt(0) }
+        assertEquals(
+            "No debe existir más de una receta para 'Pan pita' / '  PAN PITA '",
+            1,
+            totalRecipes
+        )
+
+        val (afterId, afterNotes) = readableDb
+            .query("SELECT id, notes FROM recipes LIMIT 1")
+            .use { c -> assertTrue(c.moveToFirst()); c.getLong(0) to (c.getString(1) ?: "") }
+        assertEquals("Debe conservar el mismo id de receta", originalId, afterId)
+
+        if (secondResult.isFailure) {
+            assertEquals(
+                "Si persist bloquea el duplicado, no debe mutar las notas originales",
+                originalNotes,
+                afterNotes
+            )
+        } else {
+            assertEquals(
+                "Si persist actualiza en lugar de bloquear, debe reflejar el nuevo borrador",
+                "Intento con loadedRecipeId null",
+                afterNotes
+            )
+        }
 
         val orphanIngredients = readableDb
             .query(
