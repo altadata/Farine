@@ -1,4 +1,4 @@
-﻿package com.app.farine.ui
+package com.app.farine.ui
 
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.withTransaction
@@ -17,7 +17,11 @@ object RecipePersistenceBridge {
         isProcessed: Boolean = false
     ): Result<Long> = withContext(Dispatchers.IO) {
         val dao = db.recipeDao()
-        val cleanTitle = draft.recipeName.trim().ifEmpty { "Receta sin titulo" }
+        val validation = validateDraftForPersistence(draft)
+        if (validation is DraftValidationResult.Invalid) {
+            return@withContext Result.failure(IllegalArgumentException(validation.message))
+        }
+        val cleanTitle = draft.recipeName.trim()
         val currentId = draft.loadedRecipeId?.takeIf { it > 0L }
 
         val ingredientRows = draft.ingredients
@@ -26,16 +30,11 @@ object RecipePersistenceBridge {
                 RecipeIngredientEntity(
                     recipeId = 0L,
                     name = ing.name.trim(),
-                    weightGrams = ing.amount.toDoubleOrNull() ?: 0.0,
+                    weightGrams = parseFlexibleDouble(ing.amount) ?: 0.0,
                     isFlour = ing.isFlour,
                     sortOrder = idx
                 )
             }
-        if (ingredientRows.isEmpty()) {
-            return@withContext Result.failure(
-                IllegalArgumentException("La receta debe tener al menos un ingrediente.")
-            )
-        }
 
         val duplicateId = RecipeSavePolicy.findDuplicateId(cleanTitle, currentId, existingSummaries)
         if (duplicateId != null) {

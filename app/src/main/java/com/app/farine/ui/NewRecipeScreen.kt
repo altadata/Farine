@@ -33,6 +33,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -180,6 +189,69 @@ private fun calculateBakerPercentage(amountText: String, totalFlourGrams: Double
     return String.format(Locale.US, "%.1f%%", pct)
 }
 
+// Regla 18: encabezado siempre activo; sin encabezado registrado se bloquean y atenuan Ingredientes, Preparaciones y Elaboracion
+internal fun hasRegisteredRecipeHeader(draft: NewRecipeDraftState): Boolean {
+    val id = draft.loadedRecipeId ?: return false
+    return id > 0L
+}
+
+@Composable
+internal fun HeaderBlockedNotice(
+    enabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (!enabled) {
+        Text(
+            text = "Registra primero el encabezado (Guardar receta) para habilitar ingredientes, preparaciones y elaboracion.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = modifier.padding(vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+internal fun SectionInteractionGate(
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(enabled) {
+        if (!enabled) {
+            focusManager.clearFocus(force = true)
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer(alpha = if (enabled) 1f else 0.4f)
+    ) {
+        content()
+        if (!enabled) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .zIndex(1f)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    }
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NewRecipeScreen(
@@ -190,6 +262,7 @@ fun NewRecipeScreen(
     recentRecipes: List<RecipeSummaryUi>,
     onDraftChange: (NewRecipeDraftState) -> Unit,
     onSaveRecipe: (NewRecipeDraftState) -> Unit,
+    onNewRecipe: () -> Unit = {},
     onProcessRecipe: (NewRecipeDraftState) -> Unit,
     onDeleteRecipe: (NewRecipeDraftState) -> Unit,
     isInRecipeDerivedScreen: Boolean = false,
@@ -205,6 +278,12 @@ fun NewRecipeScreen(
     var ingredientMenuIndex by remember { mutableStateOf<Int?>(null) }
     var dragAccumX by remember { mutableFloatStateOf(0f) }
     val hasActiveRecipe = draft.loadedRecipeId != null || draft.recipeName.isNotBlank()
+    val headerRegistered = hasRegisteredRecipeHeader(draft)
+    val recentListState = rememberLazyListState()
+    val recentListScope = rememberCoroutineScope()
+    val recentFocusManager = LocalFocusManager.current
+    val headerNameFocusRequester = remember { FocusRequester() }
+    val canEditItemsAndComplementary = headerRegistered && draft.recipeName.isNotBlank()
     val canShowReport = !isInRecipeDerivedScreen && hasActiveRecipe
 
     Box(
@@ -292,6 +371,7 @@ fun NewRecipeScreen(
     }
 
     LazyColumn(
+        state = recentListState,
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -350,6 +430,46 @@ fun NewRecipeScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    Button(
+                        onClick = {
+                            val normalizedDraft = draft.copy(
+                                status = draft.status.ifBlank { "Borrador" },
+                                recipeName = capitalizeFirstWord(draft.recipeName),
+                                category = capitalizeFirstWord(draft.category),
+                                notes = capitalizeFirstWord(draft.notes)
+                            )
+                            if (isRecipeDraftBlank(normalizedDraft)) {
+                                statusNotice = "No se guarda una receta en blanco."
+                            } else {
+                                statusNotice = null
+                                onSaveRecipe(normalizedDraft)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Text("Guardar receta")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            recentFocusManager.clearFocus(force = true)
+                            recentListScope.launch {
+                                val info = recentListState.layoutInfo
+                                val total = info.totalItemsCount
+                                if (total > 0) {
+                                    val visibleMatch = info.visibleItemsInfo.firstOrNull { item ->
+                                        item.key.toString().startsWith("recent_")
+                                    }
+                                    val recentCount = recentRecipes.take(10).size
+                                    val fallbackHeaderIdx = (total - 1 - recentCount).coerceAtLeast(0)
+                                    val targetIdx = visibleMatch?.index ?: fallbackHeaderIdx
+                                    recentListState.animateScrollToItem(targetIdx.coerceIn(0, total - 1))
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(44.dp)
+                    ) {
+                        Text("Ir a la lista")
+                    }
                     statusNotice?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
@@ -359,10 +479,14 @@ fun NewRecipeScreen(
 
         // 2. Ingredientes
         item {
-            Text("Ingredientes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text("Ingredientes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                HeaderBlockedNotice(enabled = canEditItemsAndComplementary)
+            }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            SectionInteractionGate(enabled = canEditItemsAndComplementary) {
+                Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -416,20 +540,23 @@ fun NewRecipeScreen(
                         Text("Computa como seco", style = MaterialTheme.typography.bodyMedium)
                     }
                     Button(
+                        enabled = canEditItemsAndComplementary && ingredientDraft.name.isNotBlank(),
                         onClick = {
-                            if (ingredientDraft.name.isNotBlank() || ingredientDraft.amount.isNotBlank()) {
-                                val normalizedItem = ingredientDraft.copy(name = capitalizeFirstWord(ingredientDraft.name))
-                                val next = draft.ingredients.toMutableList()
-                                val editIdx = editingIngredientIndex
-                                if (editIdx != null && editIdx in next.indices) {
-                                    next[editIdx] = normalizedItem
-                                } else {
-                                    next.add(normalizedItem)
-                                }
-                                onDraftChange(draft.copy(ingredients = next))
-                                editingIngredientIndex = null
-                                ingredientDraft = IngredientItemDraft()
+                            val normalizedItem = ingredientDraft.copy(
+                                name = capitalizeFirstWord(ingredientDraft.name.trim())
+                            )
+                            val next = draft.ingredients.toMutableList()
+                            val editIdx = editingIngredientIndex
+                            if (editIdx != null && editIdx in next.indices) {
+                                next[editIdx] = normalizedItem
+                            } else {
+                                next.add(normalizedItem)
                             }
+                            val updatedDraft = draft.copy(ingredients = next)
+                            onDraftChange(updatedDraft)
+                            onSaveRecipe(updatedDraft)
+                            editingIngredientIndex = null
+                            ingredientDraft = IngredientItemDraft()
                         },
                         modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
@@ -497,14 +624,19 @@ fun NewRecipeScreen(
                     }
                 }
             }
+            }
         }
 
         // 3. Preparaciones
         item {
-            Text("Preparaciones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text("Preparaciones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                HeaderBlockedNotice(enabled = canEditItemsAndComplementary)
+            }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            SectionInteractionGate(enabled = canEditItemsAndComplementary) {
+                Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -624,14 +756,19 @@ fun NewRecipeScreen(
                     }
                 }
             }
+            }
         }
 
         // 4. Elaboración
         item {
-            Text("Elaboración", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text("Elaboración", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                HeaderBlockedNotice(enabled = canEditItemsAndComplementary)
+            }
         }
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            SectionInteractionGate(enabled = canEditItemsAndComplementary) {
+                Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -741,19 +878,84 @@ fun NewRecipeScreen(
                     }
                 }
             }
+            }
         }
 
         item { Spacer(modifier = Modifier.height(16.dp)) }
 
-        // 5. Botones inferiores en color sólido
+        // 5. Pie de pagina: Grupo 1 (sin color solido) + separacion + Grupo 2 (color solido)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    onClick = { showDeleteConfirm = true },
+                OutlinedButton(
+                    enabled = canEditItemsAndComplementary,
+                    onClick = { onOpenGallery("draft_" + draft.recipeName.hashCode()) },
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
-                    Text("Eliminar receta")
+                    Icon(
+                        imageVector = Icons.Filled.PhotoLibrary,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Galería")
+                }
+                OutlinedButton(
+                    enabled = canEditItemsAndComplementary,
+                    onClick = {
+                        val isProcessedRecipe = draft.status.equals("Procesada", ignoreCase = true) || draft.status.equals("Procesado", ignoreCase = true)
+                        onOpenAttachments("draft_" + draft.recipeName.hashCode(), isProcessedRecipe)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.AttachFile,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Adjuntos")
+                }
+                OutlinedButton(
+                    enabled = canEditItemsAndComplementary && normalizedStatus == "Borrador",
+                    onClick = {
+                        val processed = draft.copy(status = "Procesada")
+                        onDraftChange(processed)
+                        onProcessRecipe(processed)
+                        statusNotice = null
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text("Procesar receta")
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Button(
+                    onClick = {
+                        val normalizedCurrent = draft.copy(
+                            status = normalizedStatus,
+                            recipeName = capitalizeFirstWord(draft.recipeName),
+                            category = capitalizeFirstWord(draft.category),
+                            notes = capitalizeFirstWord(draft.notes)
+                        )
+                        if (headerRegistered && !isRecipeDraftBlank(normalizedCurrent)) {
+                            onSaveRecipe(normalizedCurrent)
+                        }
+                        statusNotice = null
+                        editingIngredientIndex = null
+                        ingredientDraft = IngredientItemDraft()
+                        editingPrepIndex = null
+                        prepDraft = PrepItemDraft()
+                        onDraftChange(NewRecipeDraftState(source = source, status = "Borrador"))
+                        onNewRecipe()
+                        recentListScope.launch {
+                            recentListState.animateScrollToItem(0)
+                            runCatching { headerNameFocusRequester.requestFocus() }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Text("Nueva receta")
                 }
                 Button(
                     onClick = {
@@ -775,48 +977,15 @@ fun NewRecipeScreen(
                     Text("Guardar receta")
                 }
                 Button(
-                    enabled = normalizedStatus == "Borrador",
-                    onClick = {
-                        val processed = draft.copy(status = "Procesada")
-                        onDraftChange(processed)
-                        onProcessRecipe(processed)
-                        statusNotice = null
-                    },
+                    enabled = headerRegistered,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    onClick = { showDeleteConfirm = true },
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) {
-                    Text("Procesar receta")
+                    Text("Eliminar receta")
                 }
             }
-                Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = { onOpenGallery("draft_" + draft.recipeName.hashCode()) },
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PhotoLibrary,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Galería")
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                val isProcessedRecipe = draft.status.equals("Procesada", ignoreCase = true) || draft.status.equals("Procesado", ignoreCase = true)
-                OutlinedButton(
-                    onClick = { onOpenAttachments("draft_" + draft.recipeName.hashCode(), isProcessedRecipe) },
-                    enabled = isProcessedRecipe,
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.AttachFile,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Adjuntos")
-                }
         }
-
         // 6. Últimas 10 recetas editadas (siempre visibles)
         item {
             HorizontalDivider()

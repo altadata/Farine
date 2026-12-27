@@ -941,32 +941,44 @@ NewRecipeScreen(
                             reportDrawerOpen = showReportDrawer,
                             onReportDrawerChange = { showReportDrawer = it },
     onSaveRecipe = { draft ->
-                                homeFlow.saveRecipe(draft)
                                 scope.launch(Dispatchers.IO) {
-                                    val entity = RecipeEntity(
-                                        title = draft.recipeName.trim().ifEmpty { "Receta sin titulo" },
-                                        procedureSteps = draft.steps.joinToString("\n") { it.description },
-                                        aiNotes = draft.notes,
-                                        sourceType = "NEW_RECIPE"
+                                    val result = RecipePersistenceBridge.persist(
+                                        db = db,
+                                        draft = draft,
+                                        existingSummaries = initialRecipeSummaries,
+                                        isProcessed = false
                                     )
-                                    db.recipeDao().insertRecipe(entity)
+                                    withContext(Dispatchers.Main) {
+                                        result.onSuccess { recipeId ->
+                                            val syncedDraft = draft.copy(loadedRecipeId = recipeId)
+                                            homeFlow.saveRecipe(syncedDraft)
+                                            statusMessage = "Receta guardada."
+                                        }.onFailure { err ->
+                                            statusMessage = err.message ?: "No se pudo guardar la receta."
+                                        }
+                                    }
                                 }
-                                statusMessage = "Receta guardada."
                             },
                             onOpenGallery = { key -> galleryRecipeKey = key },
                             onOpenAttachments = { key, processed -> attachmentsRecipeKey = key; attachmentsProcessed = processed },
                             onProcessRecipe = { draft ->
-                                homeFlow.processRecipe(draft)
                                 scope.launch(Dispatchers.IO) {
-                                    val entity = RecipeEntity(
-                                        title = draft.recipeName.trim().ifEmpty { "Receta sin titulo" },
-                                        procedureSteps = draft.steps.joinToString("\n") { it.description },
-                                        aiNotes = draft.notes,
-                                        sourceType = "PROCESSED_RECIPE"
+                                    val result = RecipePersistenceBridge.persist(
+                                        db = db,
+                                        draft = draft,
+                                        existingSummaries = initialRecipeSummaries,
+                                        isProcessed = true
                                     )
-                                    db.recipeDao().insertRecipe(entity)
+                                    withContext(Dispatchers.Main) {
+                                        result.onSuccess { recipeId ->
+                                            val syncedDraft = draft.copy(loadedRecipeId = recipeId)
+                                            homeFlow.processRecipe(syncedDraft)
+                                            statusMessage = "Receta procesada."
+                                        }.onFailure { err ->
+                                            statusMessage = err.message ?: "No se pudo procesar la receta."
+                                        }
+                                    }
                                 }
-                                statusMessage = "Receta procesada."
                             },
                             onDeleteRecipe = { targetDraft ->
                                 homeFlow.deleteRecipe(targetDraft)
