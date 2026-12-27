@@ -24,3 +24,6 @@
 - Archivo: pp/src/test/java/com/app/farine/ui/FarineRecipeFlowTest.kt.
 - Cobertura: prepareNewRecipeFromDashboard, parsePieceCount (**cantidad de piezas / unidades a producir**) y parseUnitWeightGrams (**peso unitario**).
 - Caso borde cubierto: borrador en blanco con loadedRecipeId no se guarda antes de limpiar (pieceCount y unitWeightGrams en vacío) en **Farine**.
+## Fix de limpieza real en editor (Farine)
+- ecipeDraft en RecetarioApp.kt sincronizado con editorResetNonce y homeFlow.draft para limpiar el área de edición al pulsar **Nuevo**.
+- createFreshRecipeDraft vacía ingredients, pieceCount (**cantidad de piezas / unidades a producir**) y unitWeightGrams (**peso unitario**).

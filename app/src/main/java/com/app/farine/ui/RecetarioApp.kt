@@ -648,6 +648,7 @@ fun RecetarioApp() {
     var galleryRecipeKey by remember { mutableStateOf<String?>(null) }
     var attachmentsRecipeKey by remember { mutableStateOf<String?>(null) }
     var attachmentsProcessed by remember { mutableStateOf(false) }
+    var editorResetNonce by remember { mutableIntStateOf(0) }
         var showReportDrawer by remember { mutableStateOf(false) }
         val isInRecipeDerivedScreen = galleryRecipeKey != null || attachmentsRecipeKey != null || homeFlow.showSearch
         LaunchedEffect(currentScreen, isInRecipeDerivedScreen) {
@@ -930,7 +931,7 @@ val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts
                                 }
                             )
                         } else {
-val recipeDraft = remember(moduleTitle) { mutableStateOf(NewRecipeDraftState(source = moduleTitle.ifBlank { "Receta" })) }
+val recipeDraft = remember(moduleTitle, editorResetNonce, homeFlow.draft.loadedRecipeId, homeFlow.draft.recipeName) { mutableStateOf(homeFlow.draft) }
 val recentRecipeState = remember { mutableStateOf<List<RecipeSummaryUi>>(emptyList()) }
 NewRecipeScreen(
     source = if (moduleTitle.isBlank()) "Nueva receta" else moduleTitle,
@@ -965,7 +966,7 @@ NewRecipeScreen(
                                     source = "Receta",
                                     saveCurrent = { draftToSave -> homeFlow.saveRecipe(draftToSave) },
                                     applyDraft = { freshDraft ->
-                                        homeFlow.updateDraft(freshDraft)
+                                        homeFlow.updateDraft(freshDraft); editorResetNonce += 1
                                         moduleTitle = "Nueva receta"
                                         homeFlow.closeSearch()
                                         currentScreen = Screen.MODULE_PLACEHOLDER

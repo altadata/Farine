@@ -197,10 +197,14 @@ internal fun createFreshRecipeDraft(source: String): NewRecipeDraftState =
     NewRecipeDraftState(
         source = source,
         status = "Borrador",
+        recipeName = "",
+        category = "",
+        notes = "",
+        loadedRecipeId = null,
         pieceCount = "",
-        unitWeightGrams = ""
+        unitWeightGrams = "",
+        ingredients = emptyList()
     )
-
 internal fun hasRegisteredRecipeHeader(draft: NewRecipeDraftState): Boolean {
     val id = draft.loadedRecipeId ?: return false
     return id > 0L
