@@ -63,6 +63,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
@@ -933,7 +934,8 @@ val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts
                         } else {
 val recipeDraft = remember(moduleTitle, editorResetNonce, homeFlow.draft.loadedRecipeId, homeFlow.draft.recipeName) { mutableStateOf(homeFlow.draft) }
 val recentRecipeState = remember { mutableStateOf<List<RecipeSummaryUi>>(emptyList()) }
-NewRecipeScreen(
+key(editorResetNonce, homeFlow.draft.loadedRecipeId) {
+    NewRecipeScreen(
     source = if (moduleTitle.isBlank()) "Nueva receta" else moduleTitle,
     draft = homeFlow.draft,
     recentRecipes = homeFlow.recentRecipes,
@@ -1018,6 +1020,7 @@ NewRecipeScreen(
                                     }
                                 }
                             })
+}
                     }
                 }
             }
