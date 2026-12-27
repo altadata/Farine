@@ -17,3 +17,4 @@
 ## Integración prepareNewRecipeFromDashboard en Farine
 - **Aplicación:** Farine (com.app.farine).
 - **Botón Nuevo:** conectado a prepareNewRecipeFromDashboard en RecetarioApp.kt para guardar la receta en curso si aplica, limpiar el borrador (incluyendo **cantidad de piezas / unidades a producir** y **peso unitario**) y enfocar el encabezado.
+- **Pruebas unitarias:** FarineRecipeFlowTest valida prepareNewRecipeFromDashboard, parsePieceCount y parseUnitWeightGrams en **Farine**.
