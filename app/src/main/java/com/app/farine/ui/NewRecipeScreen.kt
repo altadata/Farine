@@ -78,7 +78,9 @@ data class RecipeSummaryUi(
     val updatedAtLabel: String = "",
     val ingredients: List<IngredientItemDraft> = emptyList(),
     val preparations: List<PrepItemDraft> = emptyList(),
-    val steps: List<MethodStepDraft> = emptyList()
+    val steps: List<MethodStepDraft> = emptyList(),
+    val pieceCount: String = "",
+    val unitWeightGrams: String = ""
 )
 
 data class NewRecipeDraftState(

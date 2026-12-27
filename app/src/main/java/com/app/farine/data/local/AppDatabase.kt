@@ -7,6 +7,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.app.farine.data.local.dao.AdditiveDao
 import com.app.farine.data.local.dao.CategoryDao
 import com.app.farine.data.local.dao.IngredientParameterDao
@@ -31,7 +33,7 @@ import com.app.farine.data.local.entity.RecipeIngredientEntity
         ProductionIngredientEntity::class,
         EquivalenciaEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -43,7 +45,14 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun equivalenciaDao(): EquivalenciaDao
 
     companion object {
-        @Volatile
+            val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE recipes ADD COLUMN pieceCount INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE recipes ADD COLUMN unitWeightGrams REAL NOT NULL DEFAULT 0.0")
+        }
+    }
+
+    @Volatile
         private var INSTANCE: AppDatabase? = null
 
         fun getInstance(context: Context): AppDatabase {
@@ -53,8 +62,9 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "recetario_ia.db"
                 )
-                    .fallbackToDestructiveMigration(dropAllTables = true)
-                    .build()
+                    .addMigrations(MIGRATION_2_3)
+                .fallbackToDestructiveMigration(dropAllTables = true)
+                .build()
                 INSTANCE = instance
                 instance
             }

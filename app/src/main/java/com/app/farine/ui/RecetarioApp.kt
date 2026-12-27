@@ -559,7 +559,10 @@ fun RecetarioApp() {
                 id = entity.id,
                 name = entity.title,
                 notes = entity.aiNotes,
-                status = if (entity.sourceType == "PROCESSED_RECIPE") "Procesada" else "Borrador"
+                status = if (entity.sourceType == "PROCESSED_RECIPE") "Procesada" else "Borrador",
+                category = entity.category,
+                pieceCount = if (entity.pieceCount > 0) entity.pieceCount.toString() else "",
+                unitWeightGrams = if (entity.unitWeightGrams > 0.0) entity.unitWeightGrams.toString() else ""
             )
         }
     }

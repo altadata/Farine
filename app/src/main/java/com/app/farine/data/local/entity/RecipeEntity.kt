@@ -11,6 +11,8 @@ data class RecipeEntity(
     val procedureSteps: String = "",
     val aiNotes: String = "",
     val sourceType: String = "MANUAL",
+    val pieceCount: Int = 1,
+    val unitWeightGrams: Double = 0.0,
     val lastViewedAt: Long = System.currentTimeMillis(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()

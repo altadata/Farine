@@ -173,7 +173,9 @@ fun rememberHomeFlowController(
             updatedAtLabel = label,
             ingredients = itemDraft.ingredients,
             preparations = itemDraft.preparations,
-            steps = itemDraft.steps
+            steps = itemDraft.steps,
+            pieceCount = itemDraft.pieceCount,
+            unitWeightGrams = itemDraft.unitWeightGrams
         )
         recipes = (listOf(summary) + recipes.filterNot { it.id == id }).take(50)
         return itemDraft.copy(loadedRecipeId = id)
@@ -238,6 +240,8 @@ fun rememberHomeFlowController(
                 recipeName = summary.name,
                 category = summary.category,
                 notes = summary.notes,
+                pieceCount = summary.pieceCount,
+                unitWeightGrams = summary.unitWeightGrams,
                 status = summary.status,
                 ingredients = summary.ingredients.ifEmpty { listOf(IngredientItemDraft(isFlour = true, isDry = true)) },
                 preparations = summary.preparations.ifEmpty { listOf(PrepItemDraft()) },

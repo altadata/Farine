@@ -22,6 +22,8 @@ object RecipePersistenceBridge {
             return@withContext Result.failure(IllegalArgumentException(validation.message))
         }
         val cleanTitle = draft.recipeName.trim()
+    val parsedPieceCount = draft.pieceCount.trim().toIntOrNull()?.takeIf { it > 0 } ?: 1
+    val parsedUnitWeight = parseUnitWeightGrams(draft.unitWeightGrams) ?: 0.0
         val currentId = draft.loadedRecipeId?.takeIf { it > 0L }
 
         val ingredientRows = draft.ingredients
@@ -68,8 +70,10 @@ object RecipePersistenceBridge {
                             title = cleanTitle,
                             procedureSteps = draft.steps.joinToString("\n") { it.description },
                             aiNotes = draft.notes,
-                            sourceType = sourceType
-                        )
+                            sourceType = sourceType,
+                        pieceCount = parsedPieceCount,
+                        unitWeightGrams = parsedUnitWeight
+                    )
                     )
                 } else {
                     dao.updateRecipe(
@@ -78,8 +82,10 @@ object RecipePersistenceBridge {
                             title = cleanTitle,
                             procedureSteps = draft.steps.joinToString("\n") { it.description },
                             aiNotes = draft.notes,
-                            sourceType = sourceType
-                        )
+                            sourceType = sourceType,
+                        pieceCount = parsedPieceCount,
+                        unitWeightGrams = parsedUnitWeight
+                    )
                     )
                     currentId
                 }
