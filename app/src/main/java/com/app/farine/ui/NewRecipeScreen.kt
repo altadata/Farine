@@ -326,6 +326,16 @@ fun NewRecipeScreen(
 
     var editingStepIndex by remember { mutableStateOf<Int?>(null) }
     var stepDraft by remember { mutableStateOf(MethodStepDraft()) }
+    LaunchedEffect(draft.loadedRecipeId, draft.recipeName, draft.ingredients.size) {
+        if (draft.loadedRecipeId == null && draft.recipeName.isBlank() && draft.ingredients.isEmpty()) {
+            ingredientDraft = IngredientItemDraft()
+            prepDraft = PrepItemDraft()
+            stepDraft = MethodStepDraft()
+            editingIngredientIndex = null
+            editingPrepIndex = null
+            editingStepIndex = null
+        }
+    }
     var stepMenuIndex by remember { mutableStateOf<Int?>(null) }
 
     val normalizedStatus = if (
@@ -971,16 +981,15 @@ fun NewRecipeScreen(
                             category = capitalizeFirstWord(draft.category),
                             notes = capitalizeFirstWord(draft.notes)
                         )
-                        if (headerRegistered && !isRecipeDraftBlank(normalizedCurrent)) {
-                            onSaveRecipe(normalizedCurrent)
-                        }
                         statusNotice = null
                         editingIngredientIndex = null
                         ingredientDraft = IngredientItemDraft()
                         editingPrepIndex = null
                         prepDraft = PrepItemDraft()
-                        onDraftChange(createFreshRecipeDraft(source))
+                        editingStepIndex = null
+                        stepDraft = MethodStepDraft()
                         onNewRecipe()
+                        onDraftChange(createFreshRecipeDraft(source))
                         recentListScope.launch {
                             recentListState.animateScrollToItem(0)
                             runCatching { headerNameFocusRequester.requestFocus() }

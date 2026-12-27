@@ -271,12 +271,5 @@ internal fun prepareNewRecipeFromDashboard(
     if (hasHeader && !isRecipeDraftBlank(normalized)) {
         saveCurrent(normalized)
     }
-    applyDraft(
-        NewRecipeDraftState(
-            source = source,
-            status = "Borrador",
-            pieceCount = "",
-            unitWeightGrams = ""
-        )
-    )
+    applyDraft(createFreshRecipeDraft(source))
 }
