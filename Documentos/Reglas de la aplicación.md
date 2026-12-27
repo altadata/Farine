@@ -64,3 +64,6 @@
 - **Aplicación / asistente:** Farine.
 - **Campos activos en NewRecipeDraftState y NewRecipeScreen.kt:** pieceCount (cantidad de piezas / unidades a producir) y unitWeightGrams (peso unitario en gramos).
 - **Parseo en RecipePersistenceBridge.kt:** parsePieceCount y parseUnitWeightGrams (pendiente mapear a columnas Room si se añade migración).
+## Flujo botón Nuevo y encabezado (Farine)
+- **Aplicación / asistente:** Farine.
+- **Botón Nuevo:** guarda la receta en curso si aplica, limpia el borrador mediante createFreshRecipeDraft (incluyendo **cantidad de piezas / unidades a producir** y **peso unitario**) y enfoca el encabezado.

@@ -959,6 +959,7 @@ NewRecipeScreen(
                                     }
                                 }
                             },
+                            onNewRecipe = { /* reset handled in NewRecipeScreen */ Unit },
                             onOpenGallery = { key -> galleryRecipeKey = key },
                             onOpenAttachments = { key, processed -> attachmentsRecipeKey = key; attachmentsProcessed = processed },
                             onProcessRecipe = { draft ->

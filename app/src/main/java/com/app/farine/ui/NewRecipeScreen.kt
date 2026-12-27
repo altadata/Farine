@@ -34,6 +34,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -192,6 +193,14 @@ private fun calculateBakerPercentage(amountText: String, totalFlourGrams: Double
 }
 
 // Regla 18: encabezado siempre activo; sin encabezado registrado se bloquean y atenuan Ingredientes, Preparaciones y Elaboracion
+internal fun createFreshRecipeDraft(source: String): NewRecipeDraftState =
+    NewRecipeDraftState(
+        source = source,
+        status = "Borrador",
+        pieceCount = "",
+        unitWeightGrams = ""
+    )
+
 internal fun hasRegisteredRecipeHeader(draft: NewRecipeDraftState): Boolean {
     val id = draft.loadedRecipeId ?: return false
     return id > 0L
@@ -439,7 +448,7 @@ fun NewRecipeScreen(
                         },
                         label = { Text("Cantidad de piezas (unidades a producir)") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.focusRequester(headerNameFocusRequester).fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = draft.unitWeightGrams,
@@ -966,7 +975,7 @@ fun NewRecipeScreen(
                         ingredientDraft = IngredientItemDraft()
                         editingPrepIndex = null
                         prepDraft = PrepItemDraft()
-                        onDraftChange(NewRecipeDraftState(source = source, status = "Borrador"))
+                        onDraftChange(createFreshRecipeDraft(source))
                         onNewRecipe()
                         recentListScope.launch {
                             recentListState.animateScrollToItem(0)
