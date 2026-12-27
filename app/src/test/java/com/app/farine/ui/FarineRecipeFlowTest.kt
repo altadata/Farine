@@ -101,4 +101,37 @@ class FarineRecipeFlowTest {
         assertEquals("", appliedDraft?.pieceCount)
         assertEquals("", appliedDraft?.unitWeightGrams)
     }
+
+    @Test
+    fun prepareNewRecipeFromDashboard_blankDraftWithId_doesNotSaveBeforeReset() {
+        var saveCalled = false
+        var appliedDraft: NewRecipeDraftState? = null
+
+        val currentDraft = NewRecipeDraftState(
+            source = "Receta",
+            status = "Borrador",
+            recipeName = "   ",
+            category = "",
+            notes = "",
+            loadedRecipeId = 99L,
+            pieceCount = "12",
+            unitWeightGrams = "250"
+        )
+
+        prepareNewRecipeFromDashboard(
+            currentDraft = currentDraft,
+            source = "Dashboard",
+            saveCurrent = { saveCalled = true },
+            applyDraft = { appliedDraft = it }
+        )
+
+        assertFalse("No debe guardar si el borrador esta en blanco aunque tenga ID", saveCalled)
+        assertTrue("Debio aplicar un borrador limpio", appliedDraft != null)
+        assertEquals("Dashboard", appliedDraft?.source)
+        assertEquals("Borrador", appliedDraft?.status)
+        assertEquals("", appliedDraft?.recipeName)
+        assertEquals("", appliedDraft?.pieceCount)
+        assertEquals("", appliedDraft?.unitWeightGrams)
+        assertNull(appliedDraft?.loadedRecipeId)
+    }
 }

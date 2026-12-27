@@ -23,3 +23,4 @@
 ## Pruebas unitarias JUnit (Farine)
 - Archivo: pp/src/test/java/com/app/farine/ui/FarineRecipeFlowTest.kt.
 - Cobertura: prepareNewRecipeFromDashboard, parsePieceCount (**cantidad de piezas / unidades a producir**) y parseUnitWeightGrams (**peso unitario**).
+- Caso borde cubierto: borrador en blanco con loadedRecipeId no se guarda antes de limpiar (pieceCount y unitWeightGrams en vacío) en **Farine**.
