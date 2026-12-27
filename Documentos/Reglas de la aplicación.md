@@ -60,3 +60,7 @@
   - **Cantidad de piezas (unidades a producir):** entero positivo (Int).
   - **Peso unitario:** numérico en gramos por pieza (Double, compatible con parseFlexibleDouble).
 - **Regla 18:** encabezado siempre activo; Ingredientes, Preparaciones y Elaboración se habilitan tras registrar el encabezado.
+## Encabezado de receta: piezas y peso unitario (Farine)
+- **Aplicación / asistente:** Farine.
+- **Campos activos en NewRecipeDraftState y NewRecipeScreen.kt:** pieceCount (cantidad de piezas / unidades a producir) y unitWeightGrams (peso unitario en gramos).
+- **Parseo en RecipePersistenceBridge.kt:** parsePieceCount y parseUnitWeightGrams (pendiente mapear a columnas Room si se añade migración).

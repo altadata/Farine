@@ -89,7 +89,9 @@ data class NewRecipeDraftState(
     val status: String = "Borrador",
     val ingredients: List<IngredientItemDraft> = listOf(IngredientItemDraft(isFlour = true, isDry = true)),
     val preparations: List<PrepItemDraft> = listOf(PrepItemDraft()),
-    val steps: List<MethodStepDraft> = listOf(MethodStepDraft())
+    val steps: List<MethodStepDraft> = listOf(MethodStepDraft()),
+    val pieceCount: String = "",
+    val unitWeightGrams: String = ""
 )
 
 fun isRecipeDraftBlank(draft: NewRecipeDraftState): Boolean {
@@ -429,6 +431,24 @@ fun NewRecipeScreen(
                         text = "Total harina base: ${String.format(Locale.US, "%.1f", totalFlourGrams)} g",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
+                    )
+                                        OutlinedTextField(
+                        value = draft.pieceCount,
+                        onValueChange = { value ->
+                            onDraftChange(draft.copy(pieceCount = value.filter { it.isDigit() }))
+                        },
+                        label = { Text("Cantidad de piezas (unidades a producir)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = draft.unitWeightGrams,
+                        onValueChange = { value ->
+                            onDraftChange(draft.copy(unitWeightGrams = value))
+                        },
+                        label = { Text("Peso unitario (g)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Button(
                         onClick = {

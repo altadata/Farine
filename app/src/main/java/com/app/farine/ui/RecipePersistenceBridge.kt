@@ -99,3 +99,8 @@ object RecipePersistenceBridge {
         }
     }
 }
+internal fun parsePieceCount(raw: String): Int? =
+    raw.trim().toIntOrNull()?.takeIf { it > 0 }
+
+internal fun parseUnitWeightGrams(raw: String): Double? =
+    parseFlexibleDouble(raw)?.takeIf { it > 0.0 }
