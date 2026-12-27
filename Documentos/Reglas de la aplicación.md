@@ -53,3 +53,10 @@
 ## 3. Ubicación esperada en el proyecto Farine
 
 - **Ruta objetivo en el equipo:** `C:\DESARROLLOS\ANDROID\Farine\Documentos\Reglas de la aplicación.md`
+## Denominación y encabezado de receta (Farine)
+- **Aplicación / asistente:** Farine.
+- **Persistencia (96122e):** RecetarioApp.kt delega onSaveRecipe y onProcessRecipe a RecipePersistenceBridge.persist(...), sincronizando loadedRecipeId en el borrador para persistir ingredientes sin duplicar recetas.
+- **Campos adicionales del encabezado:**
+  - **Cantidad de piezas (unidades a producir):** entero positivo (Int).
+  - **Peso unitario:** numérico en gramos por pieza (Double, compatible con parseFlexibleDouble).
+- **Regla 18:** encabezado siempre activo; Ingredientes, Preparaciones y Elaboración se habilitan tras registrar el encabezado.
