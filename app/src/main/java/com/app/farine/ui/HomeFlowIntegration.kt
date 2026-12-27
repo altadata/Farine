@@ -247,3 +247,36 @@ fun rememberHomeFlowController(
         }
     )
 }
+private fun capitalizeHeaderField(text: String): String {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return ""
+    return trimmed.replaceFirstChar { ch ->
+        if (ch.isLowerCase()) ch.titlecase() else ch.toString()
+    }
+}
+
+internal fun prepareNewRecipeFromDashboard(
+    currentDraft: NewRecipeDraftState,
+    source: String,
+    saveCurrent: (NewRecipeDraftState) -> Unit,
+    applyDraft: (NewRecipeDraftState) -> Unit
+) {
+    val normalized = currentDraft.copy(
+        status = currentDraft.status.ifBlank { "Borrador" },
+        recipeName = capitalizeHeaderField(currentDraft.recipeName),
+        category = capitalizeHeaderField(currentDraft.category),
+        notes = capitalizeHeaderField(currentDraft.notes)
+    )
+    val hasHeader = (currentDraft.loadedRecipeId ?: 0L) > 0L
+    if (hasHeader && !isRecipeDraftBlank(normalized)) {
+        saveCurrent(normalized)
+    }
+    applyDraft(
+        NewRecipeDraftState(
+            source = source,
+            status = "Borrador",
+            pieceCount = "",
+            unitWeightGrams = ""
+        )
+    )
+}

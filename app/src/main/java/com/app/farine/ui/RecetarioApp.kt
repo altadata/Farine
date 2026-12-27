@@ -959,7 +959,19 @@ NewRecipeScreen(
                                     }
                                 }
                             },
-                            onNewRecipe = { /* reset handled in NewRecipeScreen */ Unit },
+                            onNewRecipe = {
+                                prepareNewRecipeFromDashboard(
+                                    currentDraft = homeFlow.draft,
+                                    source = "Receta",
+                                    saveCurrent = { draftToSave -> homeFlow.saveRecipe(draftToSave) },
+                                    applyDraft = { freshDraft ->
+                                        homeFlow.updateDraft(freshDraft)
+                                        moduleTitle = "Nueva receta"
+                                        homeFlow.closeSearch()
+                                        currentScreen = Screen.MODULE_PLACEHOLDER
+                                    }
+                                )
+                            },
                             onOpenGallery = { key -> galleryRecipeKey = key },
                             onOpenAttachments = { key, processed -> attachmentsRecipeKey = key; attachmentsProcessed = processed },
                             onProcessRecipe = { draft ->
