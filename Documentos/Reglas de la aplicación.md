@@ -15,3 +15,8 @@
 
 ## 4. Auditoría SQLite en Android 13 (WAL)
 - Extraer `recetario_ia.db`, `recetario_ia.db-wal` y `recetario_ia.db-shm` vía `run-as com.app.farine` hacia `cache/`, consolidar con `PRAGMA wal_checkpoint(TRUNCATE);` y auditar con `scripts/auditar_recetario_ia.sql`.
+
+## 5. Estado QA de referencia (2026-12-27 22:15, solo lectura)
+- **Encabezado de receta:** persistido en Room v3 (`recipes.pieceCount INTEGER NOT NULL DEFAULT 1`, `recipes.unitWeightGrams REAL NOT NULL DEFAULT 0.0`, migración `2 -> 3`) y propagado en alta, edición y reapertura.
+- **Brechas abiertas:** `Screen.PREFERMENTOS` y `Screen.UTILITARIOS` muestran placeholders en `RecetarioApp.kt` (falta conectar `PrefermentosScreen` y `UtilitariosScreen`); la bandera `showHelpInReportDrawer` se asigna al pulsar Ayuda pero no se consume en el contenido del panel derecho.
+- **Evidencia:** ver `Documentos/Informe_QA.md`; el dispositivo `Infinix X6837 - 13` no estuvo conectado en esta pasada y WSL no dispuso de JVM para Gradle.
