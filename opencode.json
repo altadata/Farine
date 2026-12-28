@@ -1,0 +1,38 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "AGENTS.md",
+    "Documentos/Reglas de la aplicación.md"
+  ],
+  "permission": {
+    "edit": {
+      "*": "deny",
+      "Documentos/*.md": "allow",
+      "Documentos/Informe_*.md": "allow",
+      "app/src/**": "deny",
+      "build.gradle*": "deny",
+      "app/build.gradle*": "deny",
+      "settings.gradle*": "deny",
+      "scripts/**": "deny"
+    },
+    "write": {
+      "*": "deny",
+      "Documentos/*.md": "allow",
+      "Documentos/Informe_*.md": "allow",
+      "app/src/**": "deny"
+    },
+    "bash": {
+      "*": "ask",
+      "git status*": "allow",
+      "git diff*": "allow",
+      "git log*": "allow",
+      "gradlew.bat testDebugUnitTest*": "allow",
+      ".\\gradlew.bat testDebugUnitTest*": "allow",
+      "adb shell dumpsys package com.app.farine*": "allow",
+      "adb shell pidof com.app.farine*": "allow",
+      "git commit*": "deny",
+      "git push*": "deny",
+      "rm -rf*": "deny"
+    }
+  }
+}
