@@ -47,3 +47,8 @@
 - `testDebugUnitTest` y `assembleDebug` están en verde (`BUILD SUCCESSFUL`).
 - La auditoría SQLite sobre `cache\recetario_ia.db` sigue bloqueada por `user_version = 0` (solo `android_metadata`), pese a tener cabecera válida y checkpoint `0|0|0`.
 - Re-extraer tras cierre limpio/checkpoint de **Farine** o revisar si existe otra ruta de BD, y añadir guarda defensiva en `scripts\auditar_recetario_ia.sql`.
+
+## 4. Actualización posterior (commit `2d40cd6`)
+- `scripts/auditar_recetario_ia.sql` fue endurecido y ahora comienza con `PRAGMA foreign_key_check;` como control de integridad referencial (debe devolver cero filas).
+- El resumen normaliza títulos con `LOWER(TRIM(COALESCE(title, '')))` y excluye títulos vacíos de `duplicate_title_groups`; se mantienen `orphan_recipes = 0` y `duplicate_title_groups = 0` como criterios de aceptación.
+- La documentación del proyecto se actualizó a la identidad **Farine** (`com.app.farine`) y se documentaron la cantidad de piezas y el peso unitario; la re-extracción de la BD v3 desde el dispositivo para evidenciar las columnas nuevas y `PRAGMA foreign_key_check` sigue pendiente.
