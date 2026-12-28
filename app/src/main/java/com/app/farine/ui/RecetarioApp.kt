@@ -99,7 +99,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import androidx.compose.material.icons.filled.Close
 
-private enum class Screen { HOME, CATEGORIES, ADDITIVES, PARAMETERS, EQUIVALENCIAS, SETTINGS, MODULE_PLACEHOLDER, SEARCH }
+private enum class Screen { HOME, CATEGORIES, ADDITIVES, PARAMETERS, EQUIVALENCIAS, PREFERMENTOS, UTILITARIOS, HELP, SETTINGS, MODULE_PLACEHOLDER, SEARCH }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -654,6 +654,7 @@ fun RecetarioApp() {
     var attachmentsProcessed by remember { mutableStateOf(false) }
     var editorResetNonce by remember { mutableIntStateOf(0) }
         var showReportDrawer by remember { mutableStateOf(false) }
+        var showHelpInReportDrawer by remember { mutableStateOf(false) }
         val isInRecipeDerivedScreen = galleryRecipeKey != null || attachmentsRecipeKey != null || homeFlow.showSearch
         LaunchedEffect(currentScreen, isInRecipeDerivedScreen) {
             if (currentScreen != Screen.MODULE_PLACEHOLDER || isInRecipeDerivedScreen) {
@@ -770,6 +771,21 @@ val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts
                     selected = currentScreen == Screen.EQUIVALENCIAS,
                     onClick = { currentScreen = Screen.EQUIVALENCIAS; scope.launch { drawerState.close() } }
                 )
+                    NavigationDrawerItem(
+                        label = { Text("Prefermentos") },
+                        selected = currentScreen == Screen.PREFERMENTOS,
+                        onClick = { showHelpInReportDrawer = false; currentScreen = Screen.PREFERMENTOS; scope.launch { drawerState.close() } }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Utilitarios") },
+                        selected = currentScreen == Screen.UTILITARIOS,
+                        onClick = { showHelpInReportDrawer = false; currentScreen = Screen.UTILITARIOS; scope.launch { drawerState.close() } }
+                    )
+                    NavigationDrawerItem(
+                        label = { Text("Ayuda") },
+                        selected = showHelpInReportDrawer || currentScreen == Screen.HELP,
+                        onClick = { showHelpInReportDrawer = true; showReportDrawer = true; scope.launch { drawerState.close() } }
+                    )
                 NavigationDrawerItem(
                     label = { Text("Salir") },
                     selected = false,
@@ -790,6 +806,9 @@ val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts
                                 Screen.PARAMETERS -> "Parametros de Ingredientes"
                                 Screen.SETTINGS -> "Configuracion"
                                 Screen.EQUIVALENCIAS -> "Equivalencias"
+                                Screen.PREFERMENTOS -> "Prefermentos"
+                                Screen.UTILITARIOS -> "Utilitarios"
+                                Screen.HELP -> "Ayuda"
                                 Screen.SEARCH -> "Buscar recetas"
                                 Screen.MODULE_PLACEHOLDER -> moduleTitle
                             }
@@ -906,6 +925,19 @@ val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts
                         apiKeyStore = apiKeyStore,
                         onSaved = { statusMessage = it }
                     )
+                    Screen.PREFERMENTOS -> {
+                        Text("Prefermentos (Poolish, Biga, Biga s\u00F3lida) \u2014 conectar PrefermentosScreen", modifier = Modifier.padding(16.dp))
+                    }
+                    Screen.UTILITARIOS -> {
+                        Text("Utilitarios (Respaldar / Restaurar) \u2014 conectar UtilitariosScreen", modifier = Modifier.padding(16.dp))
+                    }
+                    Screen.HELP -> {
+                        LaunchedEffect(Unit) {
+                            showHelpInReportDrawer = true
+                            showReportDrawer = true
+                            currentScreen = Screen.HOME
+                        }
+                    }
                     Screen.EQUIVALENCIAS -> {
                         val equivalencias by db.equivalenciaDao().observeAll().collectAsState(initial = emptyList())
                         EquivalenciasScreen(
