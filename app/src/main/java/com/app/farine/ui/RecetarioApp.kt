@@ -757,7 +757,7 @@ val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts
                     onClick = { currentScreen = Screen.ADDITIVES; scope.launch { drawerState.close() } }
                 )
                 NavigationDrawerItem(
-                    label = { Text("Parametros") },
+                    label = { Text("Ingredientes") },
                     selected = currentScreen == Screen.PARAMETERS,
                     onClick = { currentScreen = Screen.PARAMETERS; scope.launch { drawerState.close() } }
                 )
@@ -803,7 +803,7 @@ val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts
                                 Screen.HOME -> "Farine"
                                 Screen.CATEGORIES -> "Categorias"
                                 Screen.ADDITIVES -> "Aditivos (OMS)"
-                                Screen.PARAMETERS -> "Parametros de Ingredientes"
+                                Screen.PARAMETERS -> "Ingredientes"
                                 Screen.SETTINGS -> "Configuracion"
                                 Screen.EQUIVALENCIAS -> "Equivalencias"
                                 Screen.PREFERMENTOS -> "Prefermentos"
