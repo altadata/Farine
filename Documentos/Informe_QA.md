@@ -1,62 +1,49 @@
 # Informe_QA — Farine (`com.app.farine`)
 
-**Fecha:** 2026-12-27 22:15 (UTC-04) · **Agente:** OpenCode (Plataforma B) · **Alcance:** solo lectura y documentación; sin editar `app/src/**`, sin `git commit` ni `git push`.
+**Fecha:** 2026-12-27 23:03 (UTC-04) · **Asistente / Aplicación:** Farine · **Alcance:** consolidación QA, barrido de referencias `parametro|parameter|onopenparameters`, compilación Gradle, auditoría SQLite en dispositivo (`108862543T013969`) y documentación.
 
 ## 1. Evidencia de comandos reales
 
-### Git
-```
-$ git status -s
-?? AGENTS.MD
-?? opencode.json
+### Git y estado del repositorio
+- El commit `66d16c7` (`docs(farine): actualizar reglas, avances y generar Informe_QA`) modificó únicamente `Documentos/Reglas de la aplicación.md` (13 inserciones, 1 eliminación).
+- En el último `git status -s` se observan: `M Documentos/Informe_QA.md`, `?? AGENTS.MD`, `?? cache/`, `?? opencode.json`.
+- Rama `main` adelantada 3 commits respecto a `origin/main` (pendiente `git push`).
 
-$ git log -n 3 --oneline
-b5e6368 feat(ui): agregar Prefermentos, Utilitarios y Ayuda al menu de Farine
-8dd4241 docs(farine): restore UTF-8 accents in Avances.md
-8c9227b docs(farine): mark docx as binary and fix Avances.md encoding
-```
+### Compilación y pruebas (PowerShell / Gradle)
+- `gradlew.bat testDebugUnitTest assembleDebug` → **BUILD SUCCESSFUL** (45 tareas, `UP-TO-DATE`, caché de configuración reutilizada).
+- Nota de entorno: Kotlin JVM target cae a `JVM_24` por no soportar aún JDK 25; advertencia experimental de AGP sobre `android.disallowKotlinSourceSets=false`.
 
-### Herramientas disponibles en el entorno
-- `adb` en WSL: NO; se usó `adb.exe` de Windows (`/mnt/c/Users/Usuario/AppData/Local/Android/Sdk/platform-tools/adb.exe`).
-- `sqlite3` CLI: NO; se usó el módulo `sqlite3` de `python3`.
-- `gradlew`: presente en el repo, pero `java: NO` en WSL (`java: command not found`), por lo que **no se ejecutaron** `testDebugUnitTest` ni `installDebug`.
-- `adb.exe devices`: `List of devices attached` vacío → **sin dispositivo/emulador conectado**. `dumpsys package com.app.farine` y `pidof com.app.farine` devolvieron `no devices/emulators found`; no fue posible verificar la instalación ni la app en el Infinix X6837 - 13.
+### Barrido de referencias (`parametro|parameter|onopenparameters`) en `app/src/`
+- Persisten referencias activas en:
+  - `app/src/androidTest/assets/com.app.farine.data.local.AppDatabase/2.json` (`ingredient_parameters`).
+  - `app/src/main/java/com/app/farine/data/local/AppDatabase.kt`, `RecetarioDaos.kt`, `IngredientParameterEntity.kt`.
+  - `app/src/main/java/com/app/farine/domain/calculator/FormulationCalculator.kt`.
+  - `app/src/main/java/com/app/farine/ui/RecetarioApp.kt` (`Screen.PARAMETERS`, `ParametersScreen`, `onOpenParameters`, `parameterCount`, y mojibake en línea 375: `Ãƒâ€šÃ‚Â¿Seguro que deseas eliminar los parametros de ''?`).
+  - Referencias criptográficas esperadas en `app/src/main/java/com/app/farine/data/security/ApiKeyStore.kt` (`KeyGenParameterSpec`, `GCMParameterSpec`).
 
-### Auditoría SQLite sobre copias locales (no dispositivo)
-Se copiaron `logs/db_inspect/recetario_ia.db` (+ `-wal`/`-shm`) y `build/audit/recetario_ia.db` a `/tmp/opencode/farine_audit`, se consolidó WAL y se ejecutaron las consultas equivalentes a `scripts/auditar_recetario_ia.sql`:
+### Auditoría SQLite — Historial y dispositivo (`108862543T013969`)
+- **Extracción inicial sin dispositivo:** `adb.exe: no devices/emulators found`, archivos de `cache/` en 0 bytes y `0|-1|-1` en `wal_checkpoint`.
+- **QA-SQLITE-01 — Corrupción UTF-16LE (error 26) [RESUELTO]:** Con el dispositivo `108862543T013969` conectado, la redirección `>` de PowerShell produjo cabecera `FFFE530051004C00...` (`file is not a database (26)`). La extracción binaria vía `cmd /c` restauró `53514C69746520666F726D6174203300` (`SQLite format 3`) y `PRAGMA wal_checkpoint(TRUNCATE)` devolvió `0|0|0`.
+- **QA-SQLITE-02 — Copia extraída sin esquema de Room [BLOQUEADO / PENDIENTE DE RE-EXTRACCIÓN]:**
+  - En `run-as com.app.farine ls -la databases` existen `recetario_ia.db` (4096 bytes), `recetario_ia.db-shm` (32768 bytes) y `recetario_ia.db-wal` (379072 bytes), además de `./cache/recetario_ia.db.lck`.
+  - `cache\recetario_ia.db` tiene `PRAGMA user_version = 0` y solo `android_metadata` (`CREATE TABLE android_metadata (locale TEXT)`).
+  - `scripts\auditar_recetario_ia.sql` falla con `no such table: recipes` por ausencia de esquema en la copia auditada.
+- **Copias locales previas (referencia):**
+  - `logs/db_inspect/recetario_ia.db` (`user_version = 2`, `wal_checkpoint(TRUNCATE) = (0, 0, 0)`): 1 receta, 1 ingrediente, 0 huérfanas, 0 duplicados.
+  - `build/audit/recetario_ia.db` (`user_version = 2`, `wal_checkpoint(TRUNCATE) = (0, 0, 0)`): 1 receta, 4 ingredientes, 0 huérfanas, 0 duplicados.
 
-| Copia | user_version | wal_checkpoint(TRUNCATE) | total_recipes | total_ingredients | orphan_recipes | duplicate_title_groups | Columnas pieceCount / unitWeightGrams |
-|---|---|---|---|---|---|---|---|
-| `logs/db_inspect/recetario_ia.db` | 2 | `(0, 0, 0)` | 1 | 1 | 0 | 0 | NO presentes |
-| `build/audit/recetario_ia.db` | 2 | `(0, 0, 0)` | 1 | 4 | 0 | 0 | NO presentes |
+## 2. Estado funcional y deuda técnica
 
-- No se detectaron recetas huérfanas ni títulos duplicados en las copias locales.
-- **Limitación real:** ambas copias locales están en esquema v2 (anteriores a Room v3), por lo que no permiten verificar la persistencia real de `pieceCount`/`unitWeightGrams` en datos existentes. La BD viva del dispositivo no pudo extraerse al no haber dispositivo conectado.
+### Encabezado obligatorio de receta (Farine)
+- Requisito vigente: el usuario debe ingresar **cantidad de piezas** (unidades a producir) y **peso unitario** como parte del encabezado de la receta.
+- Pendiente de confirmar en BD viva con esquema v3 (la extracción actual está en `user_version = 0`).
 
-## 2. Estado funcional verificado en código (solo lectura)
+### Módulos y codificación
+- **Parámetros / Ingredientes:** pendiente completar la migración de `PARAMETERS` / `IngredientParameterEntity` en `app/src/` y corregir el mojibake en `RecetarioApp.kt:375`.
+- **Prefermentos** y **Utilitarios:** mantienen marcadores de posición.
+- **Ayuda:** `showHelpInReportDrawer` sin diferenciación visible en el panel derecho.
 
-### Encabezado: cantidad de piezas y peso unitario (Room v3)
-- `RecipeEntity.kt`: `pieceCount: Int = 1` y `unitWeightGrams: Double = 0.0`.
-- `AppDatabase.kt`: `version = 3`, `MIGRATION_2_3` agrega `pieceCount INTEGER NOT NULL DEFAULT 1` y `unitWeightGrams REAL NOT NULL DEFAULT 0.0` a `recipes`.
-- `NewRecipeScreen.kt`: campos de UI "Cantidad de piezas (unidades a producir)" y "Peso unitario (g)".
-- `RecipePersistenceBridge.kt`: parsea y persiste ambos campos en alta y edición (fallback `1` y `0.0`).
-- `RecetarioApp.kt`: reabre la receta rellenando `pieceCount` y `unitWeightGrams`.
-- `FarineRecipeFlowTest.kt`: cubre borradores con `pieceCount` y `unitWeightGrams`.
-- **Estado:** implementado en código; pendiente verificación en dispositivo con BD v3 real (bloqueada por ausencia de dispositivo/JVM en esta pasada).
-
-### Prefermentos
-- Entrada presente en el menú lateral (`RecetarioApp.kt`, etiqueta "Prefermentos") y título en `TopAppBar`.
-- **Brecha real:** el contenido es un placeholder: `"Prefermentos (Poolish, Biga, Biga sólida) — conectar PrefermentosScreen"`. No existe `PrefermentosScreen` conectada.
-
-### Utilitarios
-- Entrada presente en el menú lateral (`RecetarioApp.kt`, etiqueta "Utilitarios") y título en `TopAppBar`.
-- **Brecha real:** el contenido es un placeholder: `"Utilitarios (Respaldar / Restaurar) — conectar UtilitariosScreen"`. No existe `UtilitariosScreen` conectada.
-
-### Ayuda
-- Entrada presente en el menú lateral (`RecetarioApp.kt`, etiqueta "Ayuda") que activa `showHelpInReportDrawer = true` y `showReportDrawer = true`; `Screen.HELP` redirige a HOME abriendo el panel lateral derecho.
-- **Brecha real:** `showHelpInReportDrawer` solo se usa en `selected` del ítem de menú; no se consume en el contenido del panel derecho para distinguir el modo Ayuda/Guía.
-
-## 3. Conclusiones
-- El encabezado obligatorio (cantidad de piezas y peso unitario) está implementado y documentado en Room v3 con migración 2→3.
-- Quedan dos placeholders funcionales (Prefermentos, Utilitarios) y un flag de Ayuda sin efecto en el contenido del panel derecho.
-- La verificación en el dispositivo Infinix X6837 - 13 y la ejecución de Gradle quedaron pendientes por falta de dispositivo ADB conectado y de JVM en WSL; no se registran salidas inventadas.
+## 3. Conclusiones y siguiente paso
+- `testDebugUnitTest` y `assembleDebug` están en verde (`BUILD SUCCESSFUL`).
+- La auditoría SQLite sobre `cache\recetario_ia.db` sigue bloqueada por `user_version = 0` (solo `android_metadata`), pese a tener cabecera válida y checkpoint `0|0|0`.
+- Re-extraer tras cierre limpio/checkpoint de **Farine** o revisar si existe otra ruta de BD, y añadir guarda defensiva en `scripts\auditar_recetario_ia.sql`.
